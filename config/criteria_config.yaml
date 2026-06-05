@@ -1,0 +1,161 @@
+# =============================================================================
+# criteria_config.yaml — Mapeo features -> criterios de vulnerabilidad C1..C8
+# =============================================================================
+# Esta config define cómo se construye cada criterio de vulnerabilidad (C1..C8)
+# a partir de los indicadores (features) de la capa de feature engineering y de
+# los atributos directos de los datos sintéticos.
+#
+# Contrato:
+#   - La SALIDA de cada criterio está siempre orientada como vulnerabilidad:
+#       0 = menor vulnerabilidad, 1 = mayor vulnerabilidad.
+#   - Cada indicador se normaliza a [0,1] y se aplica su `direction`:
+#       direct  -> el valor alto del indicador AUMENTA la vulnerabilidad.
+#       inverse -> el valor alto del indicador REDUCE la vulnerabilidad (se usa 1 - x).
+#   - El criterio es la media ponderada de sus indicadores (los `weight` de cada
+#     criterio suman 1.0).
+#
+# NOTA: los pesos internos y la asignación de indicadores son hipótesis
+# sintéticas de modelado para la demo. No representan conocimiento experto real
+# ni evidencia de fraude.
+# =============================================================================
+
+# -- Normalización por defecto (sobreescribible por indicador) ----------------
+normalization:
+  method: minmax          # minmax | zscore_clip | none(ya en 0-1)
+  clip: [0.0, 1.0]
+  constant_column_value: 0.5   # si max == min, evita crear diferencias falsas
+  missing:
+    strategy: median      # median | zero | drop_pair
+    penalize_confidence: true   # los huecos reducen el confidence_score del par
+
+# -- Codificación categórica previa a la orientación --------------------------
+# Los valores codificados son valores base en [0,1]. Después se aplica
+# `direction`:
+#   direct  -> se usa el valor tal cual
+#   inverse -> se usa 1 - valor
+# -----------------------------------------------------------------------------
+categorical_encoding:
+  suppliers.supplier_tier:
+    Tier 1: 0.0
+    Tier 2: 0.5
+    Tier 3: 1.0
+  suppliers.traceability_maturity:
+    Low: 0.0
+    Medium: 0.5
+    High: 1.0
+
+# -- Origen de los indicadores ------------------------------------------------
+# source:
+#   ingredients.*           -> atributo directo de ingredients.csv (ya en 0-1)
+#   suppliers.*             -> atributo directo de suppliers.csv
+#   features.*              -> indicador computado en la capa de feature engineering
+# -----------------------------------------------------------------------------
+
+criteria:
+
+  C1:
+    name: Economic adulteration incentive
+    expected_role: cause      # hipótesis a priori; el rol real lo decide D-R
+    indicators:
+      - source: ingredients.adulteration_attractiveness
+        direction: direct
+        weight: 0.40
+      - source: ingredients.economic_value_index
+        direction: direct
+        weight: 0.30
+      - source: ingredients.substitution_difficulty
+        direction: inverse    # más difícil de sustituir -> menos incentivo
+        weight: 0.15
+      - source: features.price_gap_to_market
+        direction: direct      # precio anómalo frente a referencia -> señal de incentivo
+        weight: 0.15
+
+  C2:
+    name: Market volatility risk
+    expected_role: cause
+    indicators:
+      - source: features.price_volatility_12m
+        direction: direct
+        weight: 0.70
+      - source: features.price_gap_to_market
+        direction: direct
+        weight: 0.30
+
+  C3:
+    name: Supply chain opacity risk
+    expected_role: cause
+    # Aproximación sintética: no hay un indicador directo de opacidad en las
+    # features mínimas, así que se modela mediante dependencia, pocas
+    # alternativas y tier del proveedor.
+    indicators:
+      - source: features.alternative_supplier_count
+        direction: inverse     # pocas alternativas -> más opacidad/concentración
+        weight: 0.40
+      - source: features.dependency_share
+        direction: direct
+        weight: 0.35
+      - source: suppliers.supplier_tier
+        direction: direct      # usar categorical_encoding
+        weight: 0.25
+
+  C4:
+    name: Traceability gap risk
+    expected_role: effect
+    indicators:
+      - source: features.traceability_gap_rate
+        direction: direct
+        weight: 0.70
+      - source: suppliers.traceability_maturity
+        direction: inverse     # usar categorical_encoding
+        weight: 0.30
+
+  C5:
+    name: Documentation inconsistency risk
+    expected_role: effect
+    indicators:
+      - source: features.documentation_inconsistency_rate
+        direction: direct
+        weight: 0.60
+      - source: features.documentation_missing_rate
+        direction: direct
+        weight: 0.40
+
+  C6:
+    name: Testing coverage risk
+    expected_role: effect      # "control débil": recibe más de lo que emite
+    indicators:
+      - source: features.testing_coverage_rate
+        direction: inverse     # más cobertura -> menos riesgo
+        weight: 0.60
+      - source: features.testing_nonconformity_rate
+        direction: direct
+        weight: 0.40
+
+  C7:
+    name: Supplier control maturity risk
+    expected_role: cause
+    indicators:
+      - source: features.audit_score
+        direction: inverse     # score alto -> más madurez -> menos riesgo
+        weight: 0.65
+      - source: features.open_corrective_action_rate
+        direction: direct
+        weight: 0.35
+
+  C8:
+    name: Volume or yield anomaly risk
+    expected_role: effect      # señal observada, no causa estructural
+    indicators:
+      - source: features.volume_anomaly_score
+        direction: direct
+        weight: 1.00
+
+# -- Confianza del par proveedor-ingrediente ----------------------------------
+# Se deriva de la cobertura de datos (cuántos indicadores tenían valor real
+# frente a imputado). Alimenta la columna confidence_level del ranking TOPSIS.
+confidence:
+  source: data_coverage          # fracción de indicadores no imputados
+  thresholds:
+    High:   0.85    # coverage >= 0.85
+    Medium: 0.60    # 0.60 <= coverage < 0.85
+    Low:    0.00    # coverage < 0.60

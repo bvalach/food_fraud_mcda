@@ -1,0 +1,37 @@
+# =============================================================================
+# dematel_matrix.yaml — Matriz directa de influencia DEMATEL
+# =============================================================================
+# Fuente sintética de supuestos expertos para la demo pública.
+#
+# Contrato:
+#   - Filas y columnas deben seguir exactamente el orden de `criteria_order`.
+#   - La diagonal debe ser 0.
+#   - Escala:
+#       0 = sin influencia
+#       1 = influencia baja
+#       2 = influencia media
+#       3 = influencia alta
+#       4 = influencia muy alta
+#   - Esta matriz trabaja sobre criterios C1..C8, no sobre proveedores ni
+#     productos.
+# =============================================================================
+
+criteria_order:
+  - C1
+  - C2
+  - C3
+  - C4
+  - C5
+  - C6
+  - C7
+  - C8
+
+matrix:
+  - [0, 2, 0, 0, 2, 1, 0, 3]
+  - [2, 0, 1, 0, 2, 1, 0, 3]
+  - [1, 1, 0, 4, 3, 2, 1, 2]
+  - [0, 0, 1, 0, 3, 2, 0, 1]
+  - [0, 0, 0, 1, 0, 2, 0, 2]
+  - [0, 0, 0, 1, 1, 0, 1, 1]
+  - [1, 1, 2, 3, 3, 3, 0, 2]
+  - [0, 0, 0, 0, 1, 1, 0, 0]
