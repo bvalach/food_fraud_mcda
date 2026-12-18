@@ -25,7 +25,7 @@ probatorio.
 
 ## Requisitos
 
-- Python 3.9 o superior.
+- Python 3.11 o superior, en una version de mantenimiento actualizada.
 - `pip`.
 - Opcional: Ollama local o una clave de OpenRouter para generar briefs con un
   modelo de lenguaje externo.
@@ -35,12 +35,17 @@ probatorio.
 Desde la raíz del proyecto:
 
 ```bash
-python3 -m venv .venv
+python3.11 -m venv .venv
 source .venv/bin/activate
+python -m pip install "pip @ https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl#sha256=fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
 pip install -r requirements.txt
 ```
 
-Si ya existe `.venv`, basta con activarlo:
+Si ya existe `.venv`, comprueba que usa Python 3.11 o superior y pip 26.2.2 o
+superior antes de instalar dependencias. No reutilices un entorno de Python 3.9.
+La migracion local de octubre de 2026 se documenta en [MIGRATION.md](MIGRATION.md).
+
+Para activar un entorno actualizado:
 
 ```bash
 source .venv/bin/activate
